@@ -15,7 +15,7 @@ LOCAL_BUILD_FILES = {
 }
 UPSTREAM_NON_RUNTIME_FILES = {Path(".clangd.example")}
 UPSTREAM_NON_RUNTIME_DIRS = {".vscode"}
-LOCAL_FEATURE_FILES = {Path("feature/selinux_hide/selinux_hide_auto.c")}
+LOCAL_FEATURE_FILES = {Path("Kconfig"), Path("feature/selinux_hide/selinux_hide_auto.c")}
 SUSFS_FEATURES = (
     "SUS_PATH", "SUS_MOUNT", "SUS_KSTAT", "SPOOF_UNAME", "ENABLE_LOG",
     "HIDE_KSU_SUSFS_SYMBOLS", "SPOOF_CMDLINE_OR_BOOTCONFIG",

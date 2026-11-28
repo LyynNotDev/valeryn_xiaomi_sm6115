@@ -177,6 +177,14 @@ config KSU_SUSFS_SUS_PATH
           just disable this feature if it doesn't work for you or you don't need it at all.
         - Effective only on zygote spawned user app process with uid >= 10000.
 
+config KSU_SUSFS_SUS_UNIX
+    bool "Enable hiding abstract AF_UNIX listeners"
+    depends on KSU_SUSFS_SUS_PATH
+    default y
+    help
+        - Hide selected abstract AF_UNIX listener names from umounted app connect() calls.
+        - Root manages names through /proc/susfs_unix; other sockets and errors are unchanged.
+
 config KSU_SUSFS_SUS_MOUNT
     bool "Enable to hide suspicious mounts"
     depends on KSU_SUSFS

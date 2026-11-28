@@ -28,6 +28,16 @@
 #include <linux/string.h>
 #include <linux/hash.h>
 #include <linux/susfs.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_UNIX
+#include <linux/atomic.h>
+#include <linux/capability.h>
+#include <linux/net.h>
+#include <linux/proc_fs.h>
+#include <linux/socket.h>
+#include <linux/susfs_def.h>
+#include <linux/un.h>
+#include <net/sock.h>
+#endif
 #include "fuse/fuse_i.h"
 #include "mount.h"
 
@@ -2239,6 +2249,193 @@ out_copy_to_user:
 	SUSFS_LOGI("CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING -> ret: %d\n", info.err);
 }
 
+#ifdef CONFIG_KSU_SUSFS_SUS_UNIX
+/* Adapted from ymuuuu/susfs4ksu-for-lkm ca7b829f (sus_unix.c). */
+#define SUS_UNIX_MAX 16
+#define SUS_UNIX_NAME_MAX (UNIX_PATH_MAX - 1)
+
+struct sus_unix_name {
+	int len;
+	char name[SUS_UNIX_NAME_MAX];
+};
+
+static struct sus_unix_name sus_unix_names[SUS_UNIX_MAX];
+static int sus_unix_count;
+static DEFINE_SPINLOCK(sus_unix_lock);
+static atomic_t sus_unix_checked = ATOMIC_INIT(0);
+static atomic_t sus_unix_hidden = ATOMIC_INIT(0);
+
+static bool sus_unix_name_hidden(const char *name, int len)
+{
+	bool hidden = false;
+	int i;
+
+	spin_lock(&sus_unix_lock);
+	for (i = 0; i < sus_unix_count; i++) {
+		if (sus_unix_names[i].len == len &&
+		    !memcmp(sus_unix_names[i].name, name, len)) {
+			hidden = true;
+			break;
+		}
+	}
+	spin_unlock(&sus_unix_lock);
+	return hidden;
+}
+
+/* Return 0 for the stock path, or -ECONNREFUSED for a hidden listener. */
+int susfs_sus_unix_check(struct socket *sock, struct sockaddr __user *uaddr, int addrlen)
+{
+	struct sockaddr_un sun;
+	int name_len;
+
+	if (!READ_ONCE(sus_unix_count) || !susfs_is_current_proc_umounted_app())
+		return 0;
+	if (addrlen <= (int)offsetof(struct sockaddr_un, sun_path) + 1 ||
+	    addrlen > (int)sizeof(sun))
+		return 0;
+	if (copy_from_user(&sun, uaddr, addrlen))
+		return 0;
+	if (sun.sun_family != AF_UNIX || sun.sun_path[0] != '\0')
+		return 0;
+	if (!sock->sk || sock->sk->sk_family != AF_UNIX)
+		return 0;
+
+	atomic_inc(&sus_unix_checked);
+	name_len = addrlen - (int)offsetof(struct sockaddr_un, sun_path) - 1;
+	if (!sus_unix_name_hidden(sun.sun_path + 1, name_len))
+		return 0;
+
+	atomic_inc(&sus_unix_hidden);
+	return -ECONNREFUSED;
+}
+
+static int sus_unix_add(const char *name, int len)
+{
+	int i, ret = 0;
+
+	if (len <= 0 || len > SUS_UNIX_NAME_MAX)
+		return -EINVAL;
+	spin_lock(&sus_unix_lock);
+	for (i = 0; i < sus_unix_count; i++) {
+		if (sus_unix_names[i].len == len &&
+		    !memcmp(sus_unix_names[i].name, name, len))
+			goto out;
+	}
+	if (sus_unix_count >= SUS_UNIX_MAX) {
+		ret = -ENOSPC;
+		goto out;
+	}
+	memcpy(sus_unix_names[sus_unix_count].name, name, len);
+	sus_unix_names[sus_unix_count].len = len;
+	WRITE_ONCE(sus_unix_count, sus_unix_count + 1);
+out:
+	spin_unlock(&sus_unix_lock);
+	return ret;
+}
+
+static int sus_unix_del(const char *name, int len)
+{
+	int i, ret = -ENOENT;
+
+	spin_lock(&sus_unix_lock);
+	for (i = 0; i < sus_unix_count; i++) {
+		if (sus_unix_names[i].len == len &&
+		    !memcmp(sus_unix_names[i].name, name, len)) {
+			sus_unix_names[i] = sus_unix_names[sus_unix_count - 1];
+			WRITE_ONCE(sus_unix_count, sus_unix_count - 1);
+			ret = 0;
+			break;
+		}
+	}
+	spin_unlock(&sus_unix_lock);
+	return ret;
+}
+
+static void sus_unix_clear(void)
+{
+	spin_lock(&sus_unix_lock);
+	WRITE_ONCE(sus_unix_count, 0);
+	spin_unlock(&sus_unix_lock);
+}
+
+static int sus_unix_show(struct seq_file *m, void *v)
+{
+	char name[SUS_UNIX_NAME_MAX + 1];
+	int i;
+
+	seq_printf(m, "# abstract names: %d/%d, hook=1, checked=%d, hidden=%d\n",
+		   READ_ONCE(sus_unix_count), SUS_UNIX_MAX,
+		   atomic_read(&sus_unix_checked), atomic_read(&sus_unix_hidden));
+	spin_lock(&sus_unix_lock);
+	for (i = 0; i < sus_unix_count; i++) {
+		memcpy(name, sus_unix_names[i].name, sus_unix_names[i].len);
+		name[sus_unix_names[i].len] = '\0';
+		seq_printf(m, "@%s\n", name);
+	}
+	spin_unlock(&sus_unix_lock);
+	return 0;
+}
+
+static int sus_unix_open(struct inode *inode, struct file *file)
+{
+	if (!capable(CAP_SYS_ADMIN))
+		return -ENOENT;
+	return single_open(file, sus_unix_show, NULL);
+}
+
+static ssize_t sus_unix_write(struct file *file, const char __user *ubuf,
+			      size_t len, loff_t *off)
+{
+	char buf[16 + SUS_UNIX_NAME_MAX];
+	char *name;
+	size_t n;
+	int ret;
+
+	if (!capable(CAP_SYS_ADMIN))
+		return -ENOENT;
+	if (len == 0 || len >= sizeof(buf))
+		return -EINVAL;
+	if (copy_from_user(buf, ubuf, len))
+		return -EFAULT;
+	buf[len] = '\0';
+	n = strcspn(buf, "\n");
+	buf[n] = '\0';
+
+	if (!strcmp(buf, "clear")) {
+		sus_unix_clear();
+		return len;
+	}
+	if (!strncmp(buf, "add ", 4)) {
+		name = buf + 4;
+		if (*name == '@')
+			name++;
+		ret = sus_unix_add(name, strlen(name));
+	} else if (!strncmp(buf, "del ", 4)) {
+		name = buf + 4;
+		if (*name == '@')
+			name++;
+		ret = sus_unix_del(name, strlen(name));
+	} else {
+		ret = -EINVAL;
+	}
+	return ret ? ret : len;
+}
+
+static const struct proc_ops sus_unix_proc_ops = {
+	.proc_open = sus_unix_open,
+	.proc_read = seq_read,
+	.proc_write = sus_unix_write,
+	.proc_lseek = seq_lseek,
+	.proc_release = single_release,
+};
+
+static void sus_unix_init(void)
+{
+	if (!proc_create("susfs_unix", 0600, NULL, &sus_unix_proc_ops))
+		pr_warn("sus_unix: proc_create(susfs_unix) failed\n");
+}
+#endif
+
 /* get susfs enabled features */
 static int copy_config_to_buf(const char *config_string, char *buf_ptr, size_t *copied_size, size_t bufsize) {
 	size_t tmp_size = strlen(config_string);
@@ -2271,6 +2468,11 @@ void susfs_get_enabled_features(void __user **user_info) {
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	info->err = copy_config_to_buf("CONFIG_KSU_SUSFS_SUS_PATH\n", buf_ptr, &copied_size, SUSFS_ENABLED_FEATURES_SIZE);
+	if (info->err) goto out_copy_to_user;
+	buf_ptr = info->enabled_features + copied_size;
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_UNIX
+	info->err = copy_config_to_buf("CONFIG_KSU_SUSFS_SUS_UNIX\n", buf_ptr, &copied_size, SUSFS_ENABLED_FEATURES_SIZE);
 	if (info->err) goto out_copy_to_user;
 	buf_ptr = info->enabled_features + copied_size;
 #endif
@@ -2574,6 +2776,9 @@ static void susfs_run_extra_works(struct work_struct *work) {
 void susfs_init(void) {\
 	SUSFS_LOGI("Initializing susfs_extra_works\n");
 	INIT_WORK(&susfs_extra_works, susfs_run_extra_works);
+#ifdef CONFIG_KSU_SUSFS_SUS_UNIX
+	sus_unix_init();
+#endif
 	SUSFS_LOGI("susfs is initialized! version: " SUSFS_VERSION " \n");
 }
 

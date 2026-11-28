@@ -188,12 +188,26 @@ static write_op_fn orig_context_write, orig_access_write;
     #endif
 // clang-format on
 
+static bool ksu_is_adbroot_context(const char *scontext, size_t size)
+{
+    static const char adbroot[] = "u:r:adbroot:s0";
+    const size_t len = sizeof(adbroot) - 1;
+
+    if (size < len)
+        return false;
+    while (size > len && (scontext[size - 1] == '\n' || scontext[size - 1] == '\0'))
+        size--;
+    return size == len && !memcmp(scontext, adbroot, len);
+}
+
 static ssize_t my_write_context(struct file *file, char *buf, size_t size)
 {
     // apply to all app uids
     if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
         return orig_context_write(file, buf, size);
     }
+    if (ksu_is_adbroot_context(buf, size))
+        return -EINVAL;
     char *canon = NULL;
     u32 sid, len;
     ssize_t length;
@@ -238,14 +252,12 @@ out:
     return length;
 }
 
-/* Keep the live ADB-root rule intact; mask only the detector's binder-call query. */
+/* Keep the live ADB-root rules intact; deny only app-visible access queries. */
 static void ksu_mask_adbroot_access(const char *scon, const char *tcon, u16 tclass, struct av_decision *avd)
 {
-    if (tclass != SECCLASS_BINDER)
-        return;
     if (strcmp(scon, "u:r:adbd:s0") || strcmp(tcon, "u:r:adbroot:s0"))
         return;
-    avd->allowed &= ~BINDER__CALL;
+    avd->allowed = 0;
 }
 
 static ssize_t my_write_access(struct file *file, char *buf, size_t size)
@@ -389,6 +401,8 @@ int __nocfi ksu_handle_selinux_setprocattr(struct task_struct *p, char *name, vo
             str[size - 1] = 0;
             size--;
         }
+        if (ksu_is_adbroot_context(value, size))
+            return -EINVAL;
         error = security_context_to_sid_live(value, size, &sid);
         if (error) {
             return error;

@@ -110,6 +110,10 @@
 #include <net/busy_poll.h>
 #include <linux/errqueue.h>
 
+#ifdef CONFIG_KSU_SUSFS_SUS_UNIX
+extern int susfs_sus_unix_check(struct socket *sock, struct sockaddr __user *uaddr, int addrlen);
+#endif
+
 /* proto_ops for ipv4 and ipv6 use the same {recv,send}msg function */
 #if IS_ENABLED(CONFIG_INET)
 #define INDIRECT_CALL_INET4(f, f1, ...) INDIRECT_CALL_1(f, f1, __VA_ARGS__)
@@ -1820,6 +1824,13 @@ int __sys_connect(int fd, struct sockaddr __user *uservaddr, int addrlen)
 	sock = sockfd_lookup_light(fd, &err, &fput_needed);
 	if (!sock)
 		goto out;
+
+#ifdef CONFIG_KSU_SUSFS_SUS_UNIX
+	err = susfs_sus_unix_check(sock, uservaddr, addrlen);
+	if (err)
+		goto out_put;
+#endif
+
 	err = move_addr_to_kernel(uservaddr, addrlen, &address);
 	if (err < 0)
 		goto out_put;
