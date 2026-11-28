@@ -2421,12 +2421,12 @@ static ssize_t sus_unix_write(struct file *file, const char __user *ubuf,
 	return ret ? ret : len;
 }
 
-static const struct proc_ops sus_unix_proc_ops = {
-	.proc_open = sus_unix_open,
-	.proc_read = seq_read,
-	.proc_write = sus_unix_write,
-	.proc_lseek = seq_lseek,
-	.proc_release = single_release,
+static const struct file_operations sus_unix_proc_ops = {
+	.open = sus_unix_open,
+	.read = seq_read,
+	.write = sus_unix_write,
+	.llseek = seq_lseek,
+	.release = single_release,
 };
 
 static void sus_unix_init(void)

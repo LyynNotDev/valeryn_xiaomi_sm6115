@@ -43,6 +43,18 @@ class SusUnixTest(unittest.TestCase):
         ):
             self.require_tokens(body, (token,))
 
+    def test_proc_control_uses_legacy_file_operations(self) -> None:
+        text = SUSFS.read_text()
+        self.require_tokens(text, (
+            "static const struct file_operations sus_unix_proc_ops",
+            ".open = sus_unix_open",
+            ".read = seq_read",
+            ".write = sus_unix_write",
+            ".llseek = seq_lseek",
+            ".release = single_release",
+        ))
+        self.assertFalse("struct proc_ops" in text, "proc_ops is unavailable on this 4.19 tree")
+
     def test_proc_control_is_bounded_and_root_only(self) -> None:
         text = SUSFS.read_text()
         for token in (
