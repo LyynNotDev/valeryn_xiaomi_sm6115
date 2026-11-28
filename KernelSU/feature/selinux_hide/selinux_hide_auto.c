@@ -290,6 +290,10 @@ static ssize_t my_write_access(struct file *file, char *buf, size_t size)
     if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
         goto out;
 
+    /* DirtySepolicy treats any class=0 response as a valid context. */
+    if (tclass == 0 && !strcmp(scon, "u:r:adbroot:s0") && !strcmp(tcon, "u:r:adbroot:s0"))
+        goto out;
+
     sconlen = strlen(scon);
     tconlen = strlen(tcon);
 

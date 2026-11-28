@@ -24,6 +24,13 @@ class AdbrootHideTest(unittest.TestCase):
             self.require_tokens(body, (token,))
         self.assertFalse("tclass != SECCLASS_BINDER" in body, "unexpected binder-class gate")
 
+    def test_class_zero_adbroot_self_query_returns_einval(self) -> None:
+        text = SOURCE.read_text()
+        start = text.index("static ssize_t my_write_access")
+        body = text[start:text.index("out:\n    kfree(tcon);", start)]
+        self.require_tokens(body, ("tclass == 0", 'strcmp(scon, "u:r:adbroot:s0")', 'strcmp(tcon, "u:r:adbroot:s0")', "length = -EINVAL", "goto out"))
+        self.assertLess(body.index("tclass == 0"), body.index("ksu_security_compute_av_user"))
+
     def test_mask_runs_after_backup_query_and_before_response(self) -> None:
         text = SOURCE.read_text()
         call = "ksu_mask_adbroot_access(scon, tcon, tclass, &avd);"
