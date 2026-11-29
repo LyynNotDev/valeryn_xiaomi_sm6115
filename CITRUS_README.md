@@ -5,8 +5,8 @@ Target yang sudah dipakai sebelumnya: **PixelOS Android 16 QPR2 pada citrus**. D
 
 ## Root dan SUSFS
 
-- **BakaSU `35289`** (`99ff0a27ca5477180da6d70e7387b91b0a9aa5b7`, `v4.2.0-rc3`), UAPI 6, menggunakan SUSFS inline hook pada kernel 4.19. Termasuk fallback upstream `4ca505a8` ketika metadata `is_original_xxx` tidak tersedia.
-- Manager yang sesuai: **BakaSU Manager `35289/6`**. Referensi Manager dan driver memakai revisi upstream yang sama. Dukungan multi-manager dari driver tetap mengikuti implementasi upstream BakaSU; jangan mencampur daemon/manager lama dan menganggap hasilnya terverifikasi.
+- **BakaSU `35292`** (`6a9851e06ef5173af3f9b4c22231817bec5bb828`, `v4.2.0-rc3`), UAPI 6, menggunakan SUSFS inline hook pada kernel 4.19. Termasuk compat `ksu_advance_original_types` untuk modul seperti YukiZygisk dan fallback upstream `4ca505a8` ketika metadata `is_original_xxx` tidak tersedia.
+- Manager yang sesuai: **BakaSU Manager `35292/6`**. Referensi Manager dan driver memakai revisi upstream yang sama. Dukungan multi-manager dari driver tetap mengikuti implementasi upstream BakaSU; jangan mencampur daemon/manager lama dan menganggap hasilnya terverifikasi.
 - **SUSFS 2.4.0 core** dengan supercall yang terhubung ke driver yang sama:
   `SUS_PATH`, `SUS_MOUNT`, `SUS_KSTAT`, `SPOOF_UNAME`, logging, penyetelan visibility symbol, spoof cmdline/bootconfig, `OPEN_REDIRECT`, `SUS_MAP`, dan `PRIORITY_UID_FILTER`.
 - UID filter priority/ioprio dan `SUS_PATH` dipisah; daftar aplikasi diperbarui ketika `packages.list` berubah.

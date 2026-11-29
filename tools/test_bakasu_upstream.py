@@ -7,8 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path("/home/agentuser/kernel-refs/bakasu-upstream")
-EXPECTED_COMMIT = "99ff0a27ca5477180da6d70e7387b91b0a9aa5b7"
-EXPECTED_VERSION = "35289"
+EXPECTED_COMMIT = "6a9851e06ef5173af3f9b4c22231817bec5bb828"
+EXPECTED_VERSION = "35292"
 LOCAL_BUILD_FILES = {
     Path("Kbuild"),
     Path("tools/code_generation/preinit_runner/preinit_runner.mk"),
@@ -75,6 +75,17 @@ class BakaSUSpikeTest(unittest.TestCase):
         self.assertIn("KSU_TAG_NAME := v4.2.0-rc3", kbuild)
         upstream = (ROOT / "KernelSU/UPSTREAM").read_text()
         self.assertIn(EXPECTED_COMMIT, upstream)
+
+    def test_original_types_compat_advances_and_publishes_snapshot(self) -> None:
+        source = (ROOT / "KernelSU/selinux/sepolicy.c").read_text()
+        signature = "bool ksu_advance_original_types(struct policydb *db, struct policydb *old_db"
+        start = source.index(signature)
+        body = source[start:source.index("\n}", start) + 2]
+        self.assertIn("ksu_advance_original_symbols(db, old_db, old_policy_generation, policy_generation)", body)
+        self.assertIn("if (symbols == NULL)", body)
+        self.assertIn("return false;", body)
+        self.assertIn("ksu_publish_original_symbols(symbols);", body)
+        self.assertIn("return true;", body)
 
     def test_preinit_runner_include_covers_vendored_uapi(self) -> None:
         makefile = (

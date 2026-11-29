@@ -1,9 +1,9 @@
 Upstream: https://github.com/Baka-SU/BakaSU
 Branch: main
 Nearest tag: v4.2.0-rc3
-Commit: 99ff0a27ca5477180da6d70e7387b91b0a9aa5b7
-Manager upstream: 99ff0a27ca5477180da6d70e7387b91b0a9aa5b7 (manager link fix; same revision as driver)
-Driver: 35289
+Commit: 6a9851e06ef5173af3f9b4c22231817bec5bb828
+Manager upstream: 6a9851e06ef5173af3f9b4c22231817bec5bb828 (latest main; same revision as driver)
+Driver: 35292
 Scope: experimental non-GKI build with SUSFS Inline Hook and NoMount using the chime feature preferences
 Version pin: Kbuild uses vendored upstream metadata instead of the chime repository's Git history
 SUSFS reference: JackA1ltman/NonGKI_Kernel_Build_2nd ec069a4e34f992d602a6b40d2e211df2516e2865
