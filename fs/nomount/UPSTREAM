@@ -1,5 +1,5 @@
 Upstream: https://github.com/maxsteeel/nomount
 Branch: dev
 Base release: v2.3.1
-Commit: 87b05967532a039f5d3bea660eadcabed43d3e71
+Commit: 150b7ea1f97161fc2c83c451eecf2f06d5a095f6
 Scope: kernel/src vendored byte-for-byte for built-in non-GKI integration

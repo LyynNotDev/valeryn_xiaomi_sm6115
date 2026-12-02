@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path('/home/agentuser/kernel-refs/nomount-dev')
-EXPECTED_COMMIT = '87b05967532a039f5d3bea660eadcabed43d3e71'
+EXPECTED_COMMIT = '150b7ea1f97161fc2c83c451eecf2f06d5a095f6'
 BASE_RELEASE = 'v2.3.1'
 VENDORED_FILES = ('Kconfig', 'Makefile', 'nomount.c', 'nomount.h')
 
