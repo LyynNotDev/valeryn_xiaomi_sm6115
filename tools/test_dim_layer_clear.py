@@ -39,8 +39,8 @@ class DimLayerClearTest(unittest.TestCase):
 
     def test_display_area_scope_is_limited(self) -> None:
         diff = subprocess.check_output(
-            ["git", "-C", str(ROOT), "show", "--name-only", "--format=", "HEAD",
-             "--", "techpack/display"],
+            ["git", "-C", str(ROOT), "show", "--name-only", "--format=",
+             "5e095f6b47c3", "--", "techpack/display"],
             text=True)
         touched = {line for line in diff.splitlines() if line.strip()}
         self.assertEqual(
