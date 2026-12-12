@@ -7,8 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path("/home/agentuser/kernel-refs/bakasu-upstream")
-EXPECTED_COMMIT = "8b98ae9133db451b18069e162fd888742f7d2dd3"
-EXPECTED_VERSION = "35304"
+EXPECTED_COMMIT = "ee6f4c6d95aceb355856382e933b796e32df47d1"
+EXPECTED_VERSION = "35308"
 LOCAL_BUILD_FILES = {
     Path("Kbuild"),
     Path("tools/code_generation/preinit_runner/preinit_runner.mk"),
@@ -92,6 +92,7 @@ class BakaSUSpikeTest(unittest.TestCase):
             ROOT / "KernelSU/tools/code_generation/preinit_runner/preinit_runner.mk"
         ).read_text()
         self.assertIn("-I$(KSU_SRC)/include", makefile)
+        self.assertIn("-I$(KSU_SRC)", makefile)  # vendored uapi/ layout
         self.assertTrue((ROOT / "KernelSU/uapi/supercall.h").is_file())
 
     def test_full_config_preserves_chime_susfs_and_nomount_preferences(self) -> None:
