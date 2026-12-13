@@ -15,7 +15,12 @@ LOCAL_BUILD_FILES = {
 }
 UPSTREAM_NON_RUNTIME_FILES = {Path(".clangd.example")}
 UPSTREAM_NON_RUNTIME_DIRS = {".vscode"}
-LOCAL_FEATURE_FILES = {Path("Kconfig"), Path("feature/selinux_hide/selinux_hide_auto.c")}
+LOCAL_FEATURE_FILES = {
+    Path("Kconfig"),
+    Path("feature/selinux_hide/selinux_hide_auto.c"),
+    Path("manager/manager_sign.h"),
+    Path("manager/apk_sign.c"),
+}
 SUSFS_FEATURES = (
     "SUS_PATH", "SUS_MOUNT", "SUS_KSTAT", "SPOOF_UNAME", "ENABLE_LOG",
     "HIDE_KSU_SUSFS_SYMBOLS", "SPOOF_CMDLINE_OR_BOOTCONFIG",
@@ -162,6 +167,41 @@ class BakaSUSpikeTest(unittest.TestCase):
             for snippet in snippets:
                 with self.subTest(file=name, snippet=snippet):
                     self.assertIn(snippet, text)
+
+
+
+class ManagerAllowlistTest(unittest.TestCase):
+    """Guards for the extra manager signatures added on top of upstream."""
+
+    def test_mambosu_is_a_named_entry(self) -> None:
+        sign_h = (ROOT / "KernelSU/manager/manager_sign.h").read_text()
+        self.assertIn("#define EXPECTED_SIZE_MAMBOSU 0x384", sign_h)
+        self.assertIn(
+            '#define EXPECTED_HASH_MAMBOSU "a9462b8b98ea1ca7901b0cbdcebfaa35f0aa95e51b01d66e6b6d2c81b97746d8"',
+            sign_h,
+        )
+        apk_c = (ROOT / "KernelSU/manager/apk_sign.c").read_text()
+        self.assertIn("{ EXPECTED_SIZE_MAMBOSU, EXPECTED_HASH_MAMBOSU }", apk_c)
+
+    def test_baka_su_stays_the_first_allowlist_entry(self) -> None:
+        apk_c = (ROOT / "KernelSU/manager/apk_sign.c").read_text()
+        first = apk_c.index("apk_sign_keys[] = {")
+        self.assertLess(
+            apk_c.index("EXPECTED_SIZE_BAKASU", first),
+            apk_c.index("EXPECTED_SIZE_OFFICIAL", first),
+        )
+
+    def test_pr_build_slot_stays_unused(self) -> None:
+        # Occupying the PR-build slot makes the kernel advertise
+        # KSU_GET_INFO_FLAG_PR_BUILD, which managers render as a debug banner.
+        build = (ROOT / "build-chime.sh").read_text()
+        self.assertNotIn("KSU_EXPECTED_PR_BUILD_SIZE", build)
+        self.assertNotIn("KSU_EXPECTED_PR_BUILD_HASH", build)
+
+    def test_fina_su_uses_the_plain_custom_slot(self) -> None:
+        build = (ROOT / "build-chime.sh").read_text()
+        self.assertIn('export KSU_EXPECTED_SIZE="${KSU_EXPECTED_SIZE:-0x2cc}"', build)
+        self.assertIn("2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458", build)
 
 
 if __name__ == "__main__":

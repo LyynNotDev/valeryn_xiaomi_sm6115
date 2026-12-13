@@ -47,8 +47,8 @@ mkdir -p "${OUT}"
 # DER taken from each APK's v2 signing block.
 export KSU_EXPECTED_SIZE="${KSU_EXPECTED_SIZE:-0x2cc}"                                                    # FinaSU v2.0.4
 export KSU_EXPECTED_HASH="${KSU_EXPECTED_HASH:-2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458}"
-export KSU_EXPECTED_PR_BUILD_SIZE="${KSU_EXPECTED_PR_BUILD_SIZE:-0x384}"                                  # MamboSU v3.3.0-36 (bcb0f02a)
-export KSU_EXPECTED_PR_BUILD_HASH="${KSU_EXPECTED_PR_BUILD_HASH:-a9462b8b98ea1ca7901b0cbdcebfaa35f0aa95e51b01d66e6b6d2c81b97746d8}"
+# MamboSU is a named entry in KernelSU/manager/manager_sign.h so the
+# kernel does not advertise KSU_GET_INFO_FLAG_PR_BUILD (debug banner).
 
 "${BUILD[@]}" "${DEFCONFIG}"
 "${SOURCE_DIR}/scripts/kconfig/merge_config.sh" \
