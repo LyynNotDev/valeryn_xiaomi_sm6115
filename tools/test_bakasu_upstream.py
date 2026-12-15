@@ -7,8 +7,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path("/home/agentuser/kernel-refs/bakasu-upstream")
-EXPECTED_COMMIT = "ee6f4c6d95aceb355856382e933b796e32df47d1"
-EXPECTED_VERSION = "35308"
+EXPECTED_COMMIT = "963810b7a14406599ced98b8d64107921b01a951"
+EXPECTED_VERSION = "35309"
 LOCAL_BUILD_FILES = {
     Path("Kbuild"),
     Path("tools/code_generation/preinit_runner/preinit_runner.mk"),
