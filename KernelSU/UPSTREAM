@@ -1,11 +1,7 @@
-Upstream: https://github.com/Baka-SU/BakaSU
-Branch: main
-Nearest tag: v4.2.0-rc3
-Commit: 963810b7a14406599ced98b8d64107921b01a951
-Manager upstream: 963810b7a14406599ced98b8d64107921b01a951 (latest main; same revision as driver)
-Driver: 35309
-Scope: experimental non-GKI build with SUSFS Inline Hook and NoMount using the chime feature preferences
-Version pin: Kbuild uses vendored upstream metadata instead of the chime repository's Git history
-SUSFS reference: JackA1ltman/NonGKI_Kernel_Build_2nd ec069a4e34f992d602a6b40d2e211df2516e2865
-ADB-root hide reference: Mohithash/kernel_xiaomi_sm8635@4f00f1dc16f67fc60bedcfa95ee8d5b36d1078b9 (expanded to mask app-visible adbroot context, access, and attr/current probes; live policy unchanged)
-SUS_UNIX reference: ymuuuu/susfs4ksu-for-lkm@ca7b829f1b4357c13cbe22f2db95dc394a506b9c (adapted as an inline __sys_connect hook for legacy built-in SUSFS)
+Upstream: https://git.zako.shirkneko.top:20004/shirkneko/SukiSU
+Branch: builtin
+Commit: 5803ed42d1076c18fd4a9a2f8affa24a5fd0876a
+Driver: 35192
+Manager: SukiSU Nova v3.0.0-r1 (35058) / latest
+Scope: SukiSU Nova builtin (manual hooks) with SUSFS built-in and NoMount for chime
+Note: CONFIG_KPM=y; KPM gate in this driver is Linux 3.10+, compiled in on 4.19, device behaviour unproven until flashed
