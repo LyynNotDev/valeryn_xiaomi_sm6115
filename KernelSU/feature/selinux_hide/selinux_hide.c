@@ -300,8 +300,8 @@ __maybe_static void initialize_fake_status()
         new_status->sequence = 4;
         new_status->policyload = 1;
 #else
-        new_status->sequence = 0;
-        new_status->policyload = 0;
+        new_status->sequence = 4;
+        new_status->policyload = 1;
 #endif
         if (!new_status->enforcing) {
             new_status->enforcing = 1;

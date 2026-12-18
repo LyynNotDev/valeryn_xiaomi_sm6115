@@ -3126,6 +3126,38 @@ static bool has_cap_mac_admin(bool audit)
 	return true;
 }
 
+
+#ifdef CONFIG_KSU
+/* App-visible socket label oracle: a hidden root type must answer like an
+ * unknown type (EINVAL), not like a known type the app may not relabel to
+ * (EACCES). Only app UIDs and the security.selinux xattr are affected. */
+static bool ksu_hidden_socket_label(const void *value, size_t size)
+{
+	static const char *const hidden_types[] = {
+		"ksu", "ksu_file", "adbroot", "magisk", "magisk_file",
+		"lsposed_file", "xposed_file", "xposed_data", "zygisk_file",
+		"yukizygisk_file", "droidspacesd", "msd_app", "msd_daemon", "kp",
+	};
+	const char *str = value;
+	size_t i, len = size;
+
+	if (!str || !len || current_uid().val < 10000)
+		return false;
+	while (len && (str[len - 1] == '\0' || str[len - 1] == '\n'))
+		len--;
+	for (i = 0; i < ARRAY_SIZE(hidden_types); i++) {
+		size_t tlen = strlen(hidden_types[i]);
+		const char *hit;
+		for (hit = str; hit + tlen + 2 <= str + len; hit++) {
+			if (hit[0] == ':' && hit[tlen + 1] == ':' &&
+			    !memcmp(hit + 1, hidden_types[i], tlen))
+				return true;
+		}
+	}
+	return false;
+}
+#endif
+
 static int selinux_inode_setxattr(struct dentry *dentry, const char *name,
 				  const void *value, size_t size, int flags)
 {
@@ -3135,6 +3167,12 @@ static int selinux_inode_setxattr(struct dentry *dentry, const char *name,
 	struct common_audit_data ad;
 	u32 newsid, sid = current_sid();
 	int rc = 0;
+
+#ifdef CONFIG_KSU
+	if (!strcmp(name, XATTR_NAME_SELINUX) &&
+	    ksu_hidden_socket_label(value, size))
+		return -EINVAL;
+#endif
 
 	if (strcmp(name, XATTR_NAME_SELINUX)) {
 		rc = cap_inode_setxattr(dentry, name, value, size, flags);

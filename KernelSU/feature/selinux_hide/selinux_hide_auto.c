@@ -255,7 +255,7 @@ out:
 /* Keep the live ADB-root rules intact; deny only app-visible access queries. */
 static void ksu_mask_adbroot_access(const char *scon, const char *tcon, u16 tclass, struct av_decision *avd)
 {
-    if (strcmp(scon, "u:r:adbd:s0") || strcmp(tcon, "u:r:adbroot:s0"))
+    if (strcmp(scon, "u:r:adbroot:s0") && strcmp(tcon, "u:r:adbroot:s0"))
         return;
     avd->allowed = 0;
 }

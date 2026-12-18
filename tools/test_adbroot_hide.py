@@ -12,12 +12,12 @@ class AdbrootHideTest(unittest.TestCase):
     def require_tokens(self, text: str, tokens: tuple[str, ...]) -> None:
         self.assertEqual([], [token for token in tokens if token not in text])
 
-    def test_all_adbd_adbroot_access_permissions_are_masked(self) -> None:
+    def test_all_adbroot_access_permissions_are_masked(self) -> None:
         text = SOURCE.read_text()
         start = text.index("static void ksu_mask_adbroot_access")
         body = text[start:text.index("static ssize_t my_write_access", start)]
         for token in (
-            'strcmp(scon, "u:r:adbd:s0")',
+            'strcmp(scon, "u:r:adbroot:s0")',
             'strcmp(tcon, "u:r:adbroot:s0")',
             "avd->allowed = 0",
         ):
