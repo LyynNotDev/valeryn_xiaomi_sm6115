@@ -1,7 +1,7 @@
-Upstream: https://git.zako.shirkneko.top:20004/shirkneko/SukiSU
-Branch: builtin
-Commit: 5803ed42d1076c18fd4a9a2f8affa24a5fd0876a
-Driver: 35192
-Manager: SukiSU Nova v3.0.0-r1 (35058) / latest
+Upstream: https://codeberg.org/ShirkNeko/SukiSU
+Branch: builtin (kernel code) / main 936ec8d0317a626dc4df5d5c31dc909666059b05 (driver version)
+Commit: 5803ed42d1076c18fd4a9a2f8affa24a5fd0876a builtin, main count 4200 at 936ec8d
+Driver: 35196
+Manager: SukiSU Nova rolling (codeberg.org/zako_nya/SukiSU), KazeSU v1.0.1 manager signature accepted
 Scope: SukiSU Nova builtin (manual hooks) with SUSFS built-in and NoMount for chime
-Note: CONFIG_KPM=y; KPM gate in this driver is Linux 3.10+, compiled in on 4.19, device behaviour unproven until flashed
+Note: kernel commits on main after the builtin pin (9925e7c KPM setter, 2b23428 dynamic_manager accessors) are already carried in equivalent form on builtin; 86be1f1 tp-marker refactor is main tracepoint-hook only. CONFIG_KPM=y, gate Linux 3.10+, compiled in on 4.19, loading a .kpm is unproven until tested on device.

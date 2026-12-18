@@ -30,8 +30,8 @@ RELEASE_API_BASE := https://git.zako.shirkneko.top:20004/api/v1/repos/$(REPO_OWN
 KSU_RELEASE_VER  :=
 RELEASE_COMMITS  :=
 LOCAL_COUNT     :=
-# Pinned: upstream main commit count gives 35192; VPS cannot reach Forgejo API at build time
-KSU_VERSION     := 35192
+# Pinned: upstream main commit count gives 35196; VPS cannot reach Forgejo API at build time
+KSU_VERSION     := 35196
 VERSION_TAG     := 3.0.0-r1
 KSU_VERSION_FULL := $(if $(call git_short_sha),v$(VERSION_TAG)-$(call git_short_sha)@$(call git_branch),v$(VERSION_TAG)-$(REPO_NAME)-unknown@unknown)
 $(info -- $(REPO_NAME) version: $(KSU_VERSION) [$(KSU_VERSION_FULL)])

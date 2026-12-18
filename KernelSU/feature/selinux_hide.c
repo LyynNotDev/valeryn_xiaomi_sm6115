@@ -395,8 +395,8 @@ static int ksu_prepare_fake_status_page()
 	fake_status->sequence = 4;
 	fake_status->policyload = 1;
 #else
-	fake_status->sequence = 0;
-	fake_status->policyload = 0;
+	fake_status->sequence = 4;
+	fake_status->policyload = 1;
 #endif
 
 	ksu_fake_status_page = new_page;
@@ -523,9 +523,8 @@ static int ksu_selinux_hide_init_thread(void *data)
 	const char *init_adb_args[] = { "init", "adb_data_file", NULL };
 	ksu_add_shit_to_list(KSU_SEPOLICY_CMD_NORMAL_PERM, init_adb_args);
 
-	// we move this to a module instead
-	// const char *adbroot_args[] = { "adbroot", NULL };
-	// ksu_add_shit_to_list(KSU_SEPOLICY_CMD_TYPE, adbroot_args);
+	const char *adbroot_args[] = { "adbroot", NULL };
+	ksu_add_shit_to_list(KSU_SEPOLICY_CMD_TYPE, adbroot_args);
 
 	int tries = 0;
 try_again:

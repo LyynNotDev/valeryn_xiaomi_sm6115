@@ -335,6 +335,10 @@ bool is_manager_apk(char *path)
 	if (check_v2_signature(path, 0x375, "484fcba6e6c43b1fb09700633bf2fb4758f13cb0b2f4457b80d075084b26c588"))
 		return true;
 
+	// KazeSU/KazeSU v1.0.1 manager
+	if (check_v2_signature(path, 0x208, "cf1c1f0b54cf243cb04deccef24d9cbdf4597a75bd4b432282d2c960b500f192"))
+		return true;
+
 	// midori01/KernelSU
 	if (check_v2_signature(path, 0x0368, "b9ee6759de4794f954883458b722b97ae6527cb7709a051db9a2348c0eea1e42"))
 		return true;
