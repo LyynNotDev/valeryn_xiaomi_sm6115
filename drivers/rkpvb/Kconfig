@@ -1,0 +1,8 @@
+config RKP_VB
+	bool "RKP boot-state patch (rkpvb) built-in"
+	default y
+	help
+	  In-tree version of the RKP-Mfr-Auto-Match rkpvb LKM.  Rewrites the
+	  attestation vb_state Duck Detector reads via a per-task hardware
+	  breakpoint, without touching any signed bytes.  Parameters live under
+	  /sys/module/rkpvb/parameters/ (bp_addr, duck_uid, apps, mfr).
