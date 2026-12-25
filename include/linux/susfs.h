@@ -255,6 +255,11 @@ void susfs_show_version(void __user **user_info);
 
 void susfs_start_sdcard_monitor_fn(void);
 
+/* hide_modules */
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+bool susfs_is_module_hidden(const char *name);
+#endif // #ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+
 /* susfs_init */
 void susfs_init(void);
 

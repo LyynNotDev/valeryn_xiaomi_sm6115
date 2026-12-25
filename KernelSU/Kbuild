@@ -62,9 +62,9 @@ KDIR := $(KDIR)
 KSU_SRC := $(realpath $(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
 # Vendored BakaSU provenance: do not inherit the chime repository's version.
-KSU_VERSION := 35351
+KSU_VERSION := 35352
 KSU_TAG_NAME := v1.0.0
-KSU_COMMIT_SHA := 4ccbfff0
+KSU_COMMIT_SHA := 14e79d8d
 KSU_BRANCH_NAME := main
 
 ifdef KBUILD_EXTMOD

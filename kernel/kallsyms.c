@@ -27,6 +27,9 @@
 #ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
 #include <linux/susfs_def.h>
 #endif // #ifdef CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+extern bool susfs_is_module_hidden(const char *name);
+#endif
 
 /*
  * These will be re-linked against their real values
@@ -656,6 +659,10 @@ static int s_show(struct seq_file *m, void *p)
 		 */
 		type = iter->exported ? toupper(iter->type) :
 					tolower(iter->type);
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+		if (susfs_is_module_hidden(iter->module_name))
+			return 0;
+#endif
 		seq_printf(m, "%px %c %s\t[%s]\n", value,
 			   type, iter->name, iter->module_name);
 	} else

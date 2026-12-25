@@ -30,13 +30,16 @@
 #include <linux/susfs.h>
 #ifdef CONFIG_KSU_SUSFS_SUS_UNIX
 #include <linux/atomic.h>
-#include <linux/capability.h>
 #include <linux/net.h>
-#include <linux/proc_fs.h>
 #include <linux/socket.h>
 #include <linux/susfs_def.h>
 #include <linux/un.h>
 #include <net/sock.h>
+#endif
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+#include <linux/capability.h>
+#include <linux/proc_fs.h>
+#include <linux/module.h>
 #endif
 #include "fuse/fuse_i.h"
 #include "mount.h"
@@ -2444,6 +2447,212 @@ static void sus_unix_init(void)
 }
 #endif
 
+
+/* hide_modules: drop named modules from /proc/modules and /proc/kallsyms */
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+#define SUSFS_HIDE_MODULES_MAX 16
+static char susfs_hide_modules[SUSFS_HIDE_MODULES_MAX][MODULE_NAME_LEN];
+static int susfs_n_hide_modules;
+static DEFINE_SPINLOCK(susfs_hide_modules_lock);
+
+static bool susfs_is_hidden_module_name(const char *name)
+{
+	int i;
+	bool ret = false;
+
+	if (!name || !name[0] || !READ_ONCE(susfs_n_hide_modules))
+		return false;
+
+	spin_lock(&susfs_hide_modules_lock);
+	for (i = 0; i < susfs_n_hide_modules; i++) {
+		if (!strcmp(susfs_hide_modules[i], name)) {
+			ret = true;
+			break;
+		}
+	}
+	spin_unlock(&susfs_hide_modules_lock);
+	return ret;
+}
+
+bool susfs_is_module_hidden(const char *name)
+{
+	return susfs_is_hidden_module_name(name);
+}
+
+static void susfs_hide_modules_set(char dst[][MODULE_NAME_LEN], int n)
+{
+	int i;
+
+	spin_lock(&susfs_hide_modules_lock);
+	memset(susfs_hide_modules, 0, sizeof(susfs_hide_modules));
+	for (i = 0; i < n && i < SUSFS_HIDE_MODULES_MAX; i++)
+		strscpy(susfs_hide_modules[i], dst[i], MODULE_NAME_LEN);
+	WRITE_ONCE(susfs_n_hide_modules, n);
+	spin_unlock(&susfs_hide_modules_lock);
+}
+
+static int susfs_hide_modules_show(struct seq_file *m, void *v)
+{
+	char names[SUSFS_HIDE_MODULES_MAX][MODULE_NAME_LEN];
+	int i, n;
+
+	spin_lock(&susfs_hide_modules_lock);
+	n = susfs_n_hide_modules;
+	if (n > SUSFS_HIDE_MODULES_MAX)
+		n = SUSFS_HIDE_MODULES_MAX;
+	memcpy(names, susfs_hide_modules, sizeof(names));
+	spin_unlock(&susfs_hide_modules_lock);
+
+	seq_printf(m, "# hidden modules: %d/%d\n", n, SUSFS_HIDE_MODULES_MAX);
+	for (i = 0; i < n; i++)
+		seq_printf(m, "%s\n", names[i]);
+	return 0;
+}
+
+static int susfs_hide_modules_open(struct inode *inode, struct file *file)
+{
+	if (!capable(CAP_SYS_ADMIN))
+		return -ENOENT;
+	return single_open(file, susfs_hide_modules_show, NULL);
+}
+
+static ssize_t susfs_hide_modules_write(struct file *file,
+					const char __user *ubuf,
+					size_t len, loff_t *off)
+{
+	size_t bufsize = SUSFS_HIDE_MODULES_MAX * (MODULE_NAME_LEN + 1) + 8;
+	char *buf, *staged_raw;
+	char (*staged)[MODULE_NAME_LEN];
+	char *p, *name;
+	size_t orig_len = len;
+	int n = 0;
+	ssize_t ret;
+
+	if (!capable(CAP_SYS_ADMIN))
+		return -ENOENT;
+	if (len == 0 || len >= bufsize)
+		return -EINVAL;
+	buf = kvmalloc(bufsize, GFP_KERNEL);
+	staged_raw = kvmalloc_array(SUSFS_HIDE_MODULES_MAX, MODULE_NAME_LEN, GFP_KERNEL);
+	if (!buf || !staged_raw) {
+		kvfree(buf);
+		kvfree(staged_raw);
+		return -ENOMEM;
+	}
+	staged = (char (*)[MODULE_NAME_LEN])staged_raw;
+	if (copy_from_user(buf, ubuf, len)) {
+		ret = -EFAULT;
+		goto out;
+	}
+	buf[len] = '\0';
+	while (len && (buf[len - 1] == '\n' || buf[len - 1] == '\r'))
+		buf[--len] = '\0';
+
+	if (!strcmp(buf, "clear")) {
+		susfs_hide_modules_set(staged, 0);
+		ret = orig_len;
+		goto out;
+	}
+
+	if (!strncmp(buf, "add ", 4)) {
+		name = buf + 4;
+		if (strlen(name) >= MODULE_NAME_LEN) {
+			ret = -ENAMETOOLONG;
+			goto out;
+		}
+		spin_lock(&susfs_hide_modules_lock);
+		n = susfs_n_hide_modules;
+		memcpy(staged, susfs_hide_modules,
+		       (size_t)SUSFS_HIDE_MODULES_MAX * MODULE_NAME_LEN);
+		spin_unlock(&susfs_hide_modules_lock);
+		if (n >= SUSFS_HIDE_MODULES_MAX) {
+			ret = -ENOSPC;
+			goto out;
+		}
+		strscpy(staged[n], name, MODULE_NAME_LEN);
+		susfs_hide_modules_set(staged, n + 1);
+		ret = orig_len;
+		goto out;
+	}
+
+	if (!strncmp(buf, "del ", 4)) {
+		int i, found = -1;
+
+		name = buf + 4;
+		spin_lock(&susfs_hide_modules_lock);
+		n = susfs_n_hide_modules;
+		memcpy(staged, susfs_hide_modules,
+		       (size_t)SUSFS_HIDE_MODULES_MAX * MODULE_NAME_LEN);
+		spin_unlock(&susfs_hide_modules_lock);
+		for (i = 0; i < n; i++) {
+			if (!strcmp(staged[i], name)) {
+				found = i;
+				break;
+			}
+		}
+		if (found < 0) {
+			ret = -ENOENT;
+			goto out;
+		}
+		for (i = found; i < n - 1; i++)
+			strscpy(staged[i], staged[i + 1], MODULE_NAME_LEN);
+		memset(staged[n - 1], 0, MODULE_NAME_LEN);
+		susfs_hide_modules_set(staged, n - 1);
+		ret = orig_len;
+		goto out;
+	}
+
+	if (!strncmp(buf, "set ", 4)) {
+		p = buf + 4;
+		while (*p) {
+			while (*p == ' ' || *p == ',' || *p == '\t')
+				p++;
+			if (!*p)
+				break;
+			name = p;
+			while (*p && *p != ' ' && *p != ',' && *p != '\t')
+				p++;
+			*p = '\0';
+			if (strlen(name) >= MODULE_NAME_LEN) {
+				ret = -ENAMETOOLONG;
+				goto out;
+			}
+			if (n >= SUSFS_HIDE_MODULES_MAX) {
+				ret = -ENOSPC;
+				goto out;
+			}
+			strscpy(staged[n++], name, MODULE_NAME_LEN);
+			if (*p)
+				p++;
+		}
+		susfs_hide_modules_set(staged, n);
+		ret = orig_len;
+		goto out;
+	}
+
+	ret = -EINVAL;
+out:
+	kvfree(buf);
+	kvfree(staged_raw);
+	return ret;
+}
+
+static const struct file_operations susfs_hide_modules_proc_ops = {
+	.open = susfs_hide_modules_open,
+	.read = seq_read,
+	.write = susfs_hide_modules_write,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+
+static void susfs_hide_modules_init(void)
+{
+	if (!proc_create("susfs_hide_modules", 0600, NULL,
+			 &susfs_hide_modules_proc_ops))
+		pr_warn("susfs_hide_modules: proc_create failed\n");
+}
+#endif /* CONFIG_KSU_SUSFS_HIDE_MODULES */
+
 /* get susfs enabled features */
 static int copy_config_to_buf(const char *config_string, char *buf_ptr, size_t *copied_size, size_t bufsize) {
 	size_t tmp_size = strlen(config_string);
@@ -2481,6 +2690,11 @@ void susfs_get_enabled_features(void __user **user_info) {
 #endif
 #ifdef CONFIG_KSU_SUSFS_SUS_UNIX
 	info->err = copy_config_to_buf("CONFIG_KSU_SUSFS_SUS_UNIX\n", buf_ptr, &copied_size, SUSFS_ENABLED_FEATURES_SIZE);
+	if (info->err) goto out_copy_to_user;
+	buf_ptr = info->enabled_features + copied_size;
+#endif
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+	info->err = copy_config_to_buf("CONFIG_KSU_SUSFS_HIDE_MODULES\n", buf_ptr, &copied_size, SUSFS_ENABLED_FEATURES_SIZE);
 	if (info->err) goto out_copy_to_user;
 	buf_ptr = info->enabled_features + copied_size;
 #endif
@@ -2786,6 +3000,9 @@ void susfs_init(void) {\
 	INIT_WORK(&susfs_extra_works, susfs_run_extra_works);
 #ifdef CONFIG_KSU_SUSFS_SUS_UNIX
 	sus_unix_init();
+#endif
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+	susfs_hide_modules_init();
 #endif
 	SUSFS_LOGI("susfs is initialized! version: " SUSFS_VERSION " \n");
 }

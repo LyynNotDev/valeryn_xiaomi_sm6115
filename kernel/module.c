@@ -4355,6 +4355,10 @@ static void m_stop(struct seq_file *m, void *p)
 	mutex_unlock(&module_mutex);
 }
 
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+extern bool susfs_is_module_hidden(const char *name);
+#endif
+
 static int m_show(struct seq_file *m, void *p)
 {
 	struct module *mod = list_entry(p, struct module, list);
@@ -4364,6 +4368,11 @@ static int m_show(struct seq_file *m, void *p)
 	/* We always ignore unformed modules. */
 	if (mod->state == MODULE_STATE_UNFORMED)
 		return 0;
+
+#ifdef CONFIG_KSU_SUSFS_HIDE_MODULES
+	if (susfs_is_module_hidden(mod->name))
+		return 0;
+#endif
 
 	seq_printf(m, "%s %u",
 		   mod->name, mod->init_layout.size + mod->core_layout.size);
