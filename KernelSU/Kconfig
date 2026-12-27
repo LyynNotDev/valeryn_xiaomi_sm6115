@@ -94,6 +94,16 @@ config KSU_SUSFS
 	  This KSU driver support it for 4.3+ in KSU side, 
 	  But the kernel side susfs compatibility MUST completed by yourself.
 
+config KSU_SUSFS_INLINE_HOOK
+	bool "Use SUSFS inline hooks"
+	depends on KSU_SUSFS
+	default y
+	help
+	  Report and select the SUSFS inline hook backend. SUSFS patches its hooks
+	  directly into fs/exec.c, fs/namei.c, fs/stat.c, fs/proc/* and kernel/sys.c,
+	  so this is the only hook backend available while SUSFS is enabled.
+	  Must stay =y: the kernel source calls back into the KSU symbols.
+
 endchoice
 
 menu "KernelSU - Manual Hook Auto hook"

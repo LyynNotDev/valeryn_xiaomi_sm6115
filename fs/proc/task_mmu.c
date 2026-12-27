@@ -23,6 +23,17 @@
 #include <linux/ctype.h>
 #if defined(CONFIG_KSU_SUSFS_SUS_KSTAT) || defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
 #include <linux/susfs_def.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+/*
+ * Pathname printed in place of a SUS_MAP-hidden mapping. Must be:
+ *  - file-backed (never an [anon:*] range: anonymous executable memory is
+ *    itself a tampering heuristic)
+ *  - boring enough to appear in an ordinary process
+ *  - NOT one of the libs integrity checkers hash (libc.so, libart.so,
+ *    linker), so a CRC pass never opens this path expecting hidden bytes
+ */
+#define SUSFS_SUS_MAP_DECOY_PATH "/system/lib64/libcrypto.so"
+#endif
 #endif // #if defined(CONFIG_KSU_SUSFS_SUS_KSTAT) || defined(CONFIG_KSU_SUSFS_SUS_MAP) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
 
 #include <asm/elf.h>
@@ -394,8 +405,27 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
 		}
 #endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-		if (SUSFS_IS_INODE_SUS_MAP(inode))
+		if (SUSFS_IS_INODE_SUS_MAP(inode)) {
+			/*
+			 * Print a decoy instead of dropping the line entirely.
+			 *
+			 * Returning here hides the VMA from the maps file while the mapping
+			 * itself stays live, so any probe that walks the address space
+			 * (mmap/mincore/process_vm_readv) sees a region with no maps entry
+			 * and flags it as a visibility mismatch. Emitting a line with the
+			 * real dev/ino but a mundane, non-instrumented pathname keeps the
+			 * two views consistent and still withholds the real file identity.
+			 */
+			pgoff = ((loff_t)vma->vm_pgoff) << PAGE_SHIFT;
+			start = vma->vm_start;
+			end = vma->vm_end;
+			show_vma_header_prefix(m, start, end, flags, pgoff,
+					       inode->i_sb->s_dev, inode->i_ino);
+			seq_pad(m, ' ');
+			seq_puts(m, SUSFS_SUS_MAP_DECOY_PATH);
+			seq_putc(m, '\n');
 			return;
+		}
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 		dev = inode->i_sb->s_dev;
 		ino = inode->i_ino;
@@ -885,12 +915,11 @@ static int show_smap(struct seq_file *m, void *v)
 	struct vm_area_struct *vma = v;
 	struct mem_size_stats mss;
 
-#ifdef CONFIG_KSU_SUSFS_SUS_MAP
-	if (vma->vm_file) {
-		if (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
-			return 0;
-	}
-#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	/*
+	 * CONFIG_KSU_SUSFS_SUS_MAP: do not skip this VMA. show_map_vma() renders
+	 * the same decoy header for it, so /proc/self/smaps stays consistent with
+	 * /proc/self/maps while the real pathname is still not exposed.
+	 */
 
 	memset(&mss, 0, sizeof(mss));
 
